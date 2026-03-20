@@ -20,15 +20,21 @@ import EmergencyRequests from "@/components/EmergencyRequests";
 import NearbyCamps from "@/components/NearbyCamps";
 
 import { useAuth } from "@/contexts/AuthContext";
-import { donorService, type DonorDashboard as DonorDashboardData, type Donation } from "@/services/donorService";
+import {
+  donorService,
+  type DonorDashboard as DonorDashboardData,
+  type Donation,
+  type BloodRequestItem,
+} from "@/services/donorService";
 import {
   useDonorState,
   fmtDate,
   fmtDateShort,
-  COOLDOWN_DAYS,
 } from "@/hooks/useDonorState";
 
 type BloodGroup = "A+" | "A-" | "B+" | "B-" | "AB+" | "AB-" | "O+" | "O-";
+
+
 
 // ── Status badges ──────────────────────────────────────────────────────────────
 
@@ -154,6 +160,7 @@ const DonorDashboard = () => {
   const [dashData,   setDashData]   = useState<DonorDashboardData | null>(null);
   const [donations,  setDonations]  = useState<Donation[]>([]);
   const [apiLoading, setApiLoading] = useState(true);
+  const [matchedRequests, setMatchedRequests] = useState<BloodRequestItem[]>([]);
 
   const [availability, setAvailability] = useState(true);
   const [showHistory, setShowHistory]   = useState(false);
@@ -164,20 +171,61 @@ const DonorDashboard = () => {
   useEffect(() => {
     let cancelled = false;
     setApiLoading(true);
-    Promise.all([donorService.getDashboard(), donorService.getDonations()])
-      .then(([dash, donList]) => {
-        if (cancelled) return;
+  
+    const loadData = async () => {
+      const [dashRes, donationsRes, requestsRes] = await Promise.allSettled([
+        donorService.getDashboard(),
+        donorService.getDonations(),
+        donorService.getRequests(),
+      ]);
+  
+      if (cancelled) return;
+  
+      if (dashRes.status === "fulfilled") {
+        const dash = dashRes.value;
         setDashData(dash);
-        setDonations(donList);
-        // Sync availability from profile
-        if (dash.profile?.availabilityStatus) {
+  
+        if (dash?.profile?.availabilityStatus) {
           setAvailability(dash.profile.availabilityStatus === "available");
         }
-      })
-      .catch(() => { /* silent — falls back to user context values */ })
-      .finally(() => { if (!cancelled) setApiLoading(false); });
-    return () => { cancelled = true; };
-  }, []);
+      } else {
+        console.error("Dashboard API failed:", dashRes.reason);
+      }
+  
+      if (donationsRes.status === "fulfilled") {
+        setDonations(donationsRes.value);
+      } else {
+        console.error("Donations API failed:", donationsRes.reason);
+      }
+  
+      if (requestsRes.status === "fulfilled") {
+        console.log("Matched donor requests:", requestsRes.value);
+        setMatchedRequests(requestsRes.value);
+      } else {
+        console.error("Requests API failed:", requestsRes.reason);
+      }
+  
+      if (
+        dashRes.status === "rejected" ||
+        donationsRes.status === "rejected" ||
+        requestsRes.status === "rejected"
+      ) {
+        toast({
+          title: "Some donor data failed to load",
+          description: "Parts of the dashboard are using fallback data.",
+          variant: "destructive",
+        });
+      }
+  
+      setApiLoading(false);
+    };
+  
+    loadData();
+  
+    return () => {
+      cancelled = true;
+    };
+  }, [toast]);
 
   // ── Donor state via hook (uses lastDonationDate from API or profile) ──────
   const lastDonationDateStr = dashData?.profile?.lastDonationDate ?? null;
@@ -231,6 +279,42 @@ const DonorDashboard = () => {
       toast({ title: "Update failed", description: "Could not save your availability.", variant: "destructive" });
     }
   };
+
+  const handleRespondToRequest = async (
+    requestId: string,
+    status: "accepted" | "declined"
+  ) => {
+    try {
+      await donorService.respondToRequest(requestId, status);
+  
+      setMatchedRequests((prev) =>
+        prev.filter((req) => req._id !== requestId)
+      );
+  
+      toast({
+        title: status === "accepted" ? "Request accepted" : "Request declined",
+        description:
+          status === "accepted"
+            ? "The hospital has been notified."
+            : "You have declined this request.",
+      });
+    } catch (err) {
+      console.error("Failed to respond to request:", err);
+      toast({
+        title: "Action failed",
+        description: "Could not send your response.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  if (apiLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-muted/20">
+        <p className="text-muted-foreground text-lg">Loading donor dashboard...</p>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-muted/20">
@@ -296,6 +380,17 @@ const DonorDashboard = () => {
             <div className="lg:col-span-2 space-y-6">
 
               {/* Donor Profile */}
+
+              {availability ? (
+                <Badge className="bg-emerald-100 text-emerald-700 text-xs">
+                  Available
+                </Badge>
+              ) : (
+                <Badge className="bg-gray-100 text-gray-500 text-xs">
+                  Unavailable
+                </Badge>
+              )}    
+
               <motion.div variants={fadeUp}>
                 <Card>
                   <CardHeader className="pb-4">
@@ -342,17 +437,98 @@ const DonorDashboard = () => {
               </motion.div>
 
               {/* Actions */}
-              <motion.div variants={fadeUp} className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <Button variant="default" className="gap-2 h-11" onClick={() => toast({ title: "Request Accepted!", description: "The hospital has been notified." })}>
-                  <CheckCircle className="h-4 w-4" />Accept Request
-                </Button>
-                <Button variant="outline" className="gap-2 h-11" onClick={handleToggleAvailability}>
-                  <Shield className="h-4 w-4" />{availability ? "Set Unavailable" : "Set Available"}
-                </Button>
-                <Button variant="secondary" className="gap-2 h-11" onClick={() => setShowHistory(p => !p)}>
-                  <Calendar className="h-4 w-4" />{showHistory ? "Hide History" : "Donation History"}
-                </Button>
-              </motion.div>
+              
+              <motion.div variants={fadeUp} className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <Button variant="outline" className="gap-2 h-11" onClick={handleToggleAvailability}>
+                      <Shield className="h-4 w-4" />
+                      {availability ? "Set Unavailable" : "Set Available"}
+                    </Button>
+
+                    <Button
+                      variant="secondary"
+                      className="gap-2 h-11"
+                      onClick={() => setShowHistory((p) => !p)}
+                    >
+                      <Calendar className="h-4 w-4" />
+                      {showHistory ? "Hide History" : "Donation History"}
+                    </Button>
+                  </div>
+
+                  <Card>
+                    <CardHeader className="pb-3">
+                      <CardTitle className="text-base flex items-center gap-2">
+                        <Heart className="h-4 w-4 text-primary" />
+                        Matching Requests For You
+                      </CardTitle>
+                      <CardDescription>
+                        Real hospital requests matched to your blood group
+                      </CardDescription>
+                    </CardHeader>
+
+                    <CardContent className="space-y-3">
+                      {matchedRequests.length === 0 ? (
+                        <p className="text-sm text-muted-foreground">
+                          No matching requests right now.
+                        </p>
+                      ) : (
+                        matchedRequests.slice(0, 3).map((req) => (
+                          <div
+                            key={req._id}
+                            className="p-4 rounded-xl border bg-background space-y-3"
+                          >
+                            <div className="flex items-start justify-between gap-3">
+                              <div>
+                                <p className="font-semibold text-foreground">
+                                  {req.hospitalId?.name || "Hospital"}
+                                </p>
+                                <p className="text-xs text-muted-foreground">
+                                  {req.location || req.city || "Location not specified"}
+                                </p>
+                              </div>
+
+                              <Badge variant="outline" className="font-mono">
+                                {req.bloodGroup}
+                              </Badge>
+                            </div>
+
+                            <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
+                              <span>{req.unitsRequired} unit(s)</span>
+                              <span>•</span>
+                              <span className="capitalize">{req.urgency}</span>
+                              <span>•</span>
+                              <span className="capitalize">{req.status}</span>
+                            </div>
+
+                            {req.notes && (
+                              <p className="text-sm text-muted-foreground">{req.notes}</p>
+                            )}
+
+                            <div className="flex gap-2">
+                              <Button
+                                size="sm"
+                                className="flex-1 gap-2"
+                                onClick={() => handleRespondToRequest(req._id, "accepted")}
+                              >
+                                <CheckCircle className="h-4 w-4" />
+                                Accept
+                              </Button>
+
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="flex-1 gap-2"
+                                onClick={() => handleRespondToRequest(req._id, "declined")}
+                              >
+                                Decline
+                              </Button>
+                            </div>
+                          </div>
+                        ))
+                      )}
+                    </CardContent>
+                  </Card>
+                </motion.div>
 
               {/* History */}
               {showHistory && (

@@ -107,7 +107,7 @@ const createRequest = asyncHandler(async (req, res) => {
 
   // Prefer same-city donors; fall back to all matches
   const cityMatched = matchingProfiles.filter((p) => p.userId?.city === requestCity);
-  const matched = cityMatched.length > 0 ? cityMatched : matchingProfiles;
+  const matched = cityMatched.length > 0 ? cityMatched : matchingProfiles
 
   if (matched.length > 0) {
     const matchedDonorIds = matched.map((p) => p.userId._id);
@@ -145,6 +145,17 @@ const getRequests = asyncHandler(async (req, res) => {
   const requests = await BloodRequest.find(query).sort("-createdAt");
   return successResponse(res, 200, "Requests fetched successfully", requests);
 });
+
+ // const matchedProfiles = await DonorProfile.find({
+ //   bloodGroup: bloodGroup,
+ //   availabilityStatus: "available",
+ //   verificationStatus: "verified",
+ // }).populate("userId");
+
+// const matchedDonorIds = matchedProfiles.map((d) => d.userId._id);
+
+// request.matchedDonors = matchedDonorIds;
+// await request.save();
 
 // GET /api/hospital/request/:id
 const getRequestById = asyncHandler(async (req, res) => {

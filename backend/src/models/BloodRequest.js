@@ -23,6 +23,17 @@ const bloodRequestSchema = new mongoose.Schema(
       default: "pending",
     },
     matchedDonors: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
+    responses: [
+      {
+        donorId: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+        status: {
+          type: String,
+          enum: ["accepted", "declined", "pending"],
+          default: "pending",
+        },
+        respondedAt: { type: Date },
+      }
+    ],
     respondedDonors: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
     notes: { type: String },
   },

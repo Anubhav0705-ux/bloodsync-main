@@ -7,6 +7,8 @@ const Notification = require("../models/Notification");
 const asyncHandler = require("../utils/asyncHandler");
 const { successResponse, errorResponse } = require("../utils/apiResponse");
 
+
+
 // GET /api/donor/profile
 const getProfile = asyncHandler(async (req, res) => {
   const profile = await DonorProfile.findOne({ userId: req.user._id })
@@ -118,24 +120,30 @@ const getDashboard = asyncHandler(async (req, res) => {
 });
 
 // GET /api/donor/requests
+// GET /api/donor/requests
 const getRelevantRequests = asyncHandler(async (req, res) => {
   const [profile, user] = await Promise.all([
     DonorProfile.findOne({ userId: req.user._id }),
     User.findById(req.user._id),
   ]);
 
-  const query = { status: { $in: ["pending", "matched"] } };
-
-  // Filter by donor's blood group
-  if (profile?.bloodGroup) {
-    query.bloodGroup = profile.bloodGroup;
+  if (!profile) {
+    return errorResponse(res, 404, "Donor profile not found");
   }
 
-  const requests = await BloodRequest.find(query)
-    .populate("hospitalId", "name city phone")
-    .sort({ urgency: -1, createdAt: -1 }); // critical first
+  if (profile.verificationStatus !== "verified") {
+    return successResponse(res, 200, "Matching requests fetched", []);
+  }
 
-  // Prioritize same-city requests
+  const request = await BloodRequest.findOne({
+    _id: req.params.id,
+    hospitalId: req.user._id,
+  })
+    .populate("matchedDonors", "name email city phone")
+    .populate("respondedDonors", "name email city phone")
+    .populate("responses.donorId", "name email city phone")
+    .sort({ createdAt: -1 });
+
   const city = user?.city;
   const sorted = city
     ? [
@@ -148,23 +156,80 @@ const getRelevantRequests = asyncHandler(async (req, res) => {
 });
 
 // POST /api/donor/respond/:requestId
+// POST /api/donor/respond/:requestId
 const respondToRequest = asyncHandler(async (req, res) => {
-  const request = await BloodRequest.findById(req.params.requestId);
+  const { status } = req.body;
+
+  if (!["accepted", "declined"].includes(status)) {
+    return errorResponse(res, 400, "Status must be either 'accepted' or 'declined'");
+  }
+
+  const [request, profile] = await Promise.all([
+    BloodRequest.findById(req.params.requestId),
+    DonorProfile.findOne({ userId: req.user._id }),
+  ]);
+
   if (!request) return errorResponse(res, 404, "Blood request not found");
 
-  if (!["pending", "matched"].includes(request.status)) {
-    return errorResponse(res, 400, `Cannot respond to a request with status '${request.status}'`);
+  if (!["pending", "matched", "in_progress"].includes(request.status)) {
+    return errorResponse(
+      res,
+      400,
+      `Cannot respond to a request with status '${request.status}'`
+    );
   }
 
-  if (request.respondedDonors.map(String).includes(String(req.user._id))) {
-    return errorResponse(res, 409, "You have already responded to this request");
+  if (!profile) {
+    return errorResponse(res, 404, "Donor profile not found");
   }
 
-  request.respondedDonors.push(req.user._id);
-  if (request.status === "pending") request.status = "in_progress";
+  if (profile.verificationStatus !== "verified") {
+    return errorResponse(res, 403, "Only verified donors can respond to requests");
+  }
+
+  if (profile.availabilityStatus !== "available") {
+    return errorResponse(res, 403, "You must be available to respond to requests");
+  }
+
+  if (profile.bloodGroup !== request.bloodGroup) {
+    return errorResponse(res, 403, "This request does not match your blood group");
+  }
+
+  const existingResponseIndex = request.responses.findIndex(
+    (r) => String(r.donorId) === String(req.user._id)
+  );
+
+  if (existingResponseIndex !== -1) {
+    request.responses[existingResponseIndex].status = status;
+    request.responses[existingResponseIndex].respondedAt = new Date();
+  } else {
+    request.responses.push({
+      donorId: req.user._id,
+      status,
+      respondedAt: new Date(),
+    });
+  }
+
+  const alreadyInResponded = request.respondedDonors
+    .map(String)
+    .includes(String(req.user._id));
+
+  if (!alreadyInResponded) {
+    request.respondedDonors.push(req.user._id);
+  }
+
+  if (status === "accepted" && request.status === "pending") {
+    request.status = "matched";
+  }
+
   await request.save();
 
-  return successResponse(res, 200, "Response recorded. The hospital will contact you.", request);
+  return successResponse(
+    res,
+    200,
+    `Response recorded as '${status}'. The hospital will be notified.`,
+    request
+  );
 });
 
 // GET /api/donor/donations

@@ -118,8 +118,8 @@ export const donorService = {
 
   getRequests: () => api.get<BloodRequestItem[]>("/api/donor/requests"),
 
-  respondToRequest: (requestId: string) =>
-    api.post<BloodRequestItem>(`/api/donor/respond/${requestId}`),
+  respondToRequest: (requestId: string, status: "accepted" | "declined") =>
+    api.post<BloodRequestItem>(`/api/donor/respond/${requestId}`, { status }),
 
   getDonations: () => api.get<Donation[]>("/api/donor/donations"),
 

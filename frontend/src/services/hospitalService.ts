@@ -115,6 +115,37 @@ export interface UpdateInventoryPayload {
   units: number;
 }
 
+export interface RequestResponseDonor {
+  _id: string;
+  name: string;
+  email?: string;
+  city?: string;
+  phone?: string;
+}
+
+export interface BloodRequestResponseItem {
+  donorId: RequestResponseDonor;
+  status: "accepted" | "declined" | "pending";
+  respondedAt?: string;
+}
+
+export interface BloodRequestDetailRecord {
+  _id: string;
+  hospitalId: string;
+  patientName: string;
+  bloodGroup: BloodGroup;
+  unitsRequired: number;
+  urgency: "normal" | "urgent" | "critical";
+  location?: string;
+  city?: string;
+  notes?: string;
+  status: "pending" | "matched" | "in_progress" | "fulfilled" | "cancelled";
+  matchedDonors: RequestResponseDonor[];
+  respondedDonors: RequestResponseDonor[];
+  responses: BloodRequestResponseItem[];
+  createdAt: string;
+}
+
 export const hospitalService = {
   getProfile: () => api.get<HospitalProfile>("/api/hospital/profile"),
 
@@ -143,7 +174,7 @@ export const hospitalService = {
   },
 
   getRequestById: (id: string) =>
-    api.get<BloodRequestRecord>(`/api/hospital/request/${id}`),
+    api.get<BloodRequestDetailRecord>(`/api/hospital/request/${id}`),
 
   updateRequestStatus: (
     id: string,
