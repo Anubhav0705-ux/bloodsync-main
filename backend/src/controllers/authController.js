@@ -15,16 +15,34 @@ const signup = asyncHandler(async (req, res) => {
 
   const { name, email, password, role, phone, city } = req.body;
 
-  const existing = await User.findOne({ email });
-  if (existing) return errorResponse(res, 409, "An account with this email already exists");
+  const allowedRoles = ["donor", "hospital"];
+  if (!allowedRoles.includes(role)) {
+    return errorResponse(res, 400, "Invalid role selected");
+  }
 
-  const user = await User.create({ name, email, password, role, phone, city });
+  const existing = await User.findOne({ email });
+  if (existing) {
+    return errorResponse(res, 409, "An account with this email already exists");
+  }
+
+  const user = await User.create({
+    name,
+    email,
+    password,
+    role,
+    phone,
+    city,
+  });
 
   // Auto-create the corresponding profile
   if (role === "donor") {
     await DonorProfile.create({ userId: user._id });
-  } else {
-    await HospitalProfile.create({ userId: user._id, hospitalName: name, city });
+  } else if (role === "hospital") {
+    await HospitalProfile.create({
+      userId: user._id,
+      hospitalName: name,
+      city,
+    });
   }
 
   const token = generateToken(user._id);

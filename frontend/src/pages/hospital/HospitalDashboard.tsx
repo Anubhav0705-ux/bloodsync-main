@@ -1,4 +1,4 @@
-import api from "@/services/api";
+import { hospitalService } from "@/services/hospitalService";
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -23,10 +23,7 @@ import {
   Plus, Package, Eye, XCircle, RefreshCw, Bell, BarChart2,
   Zap, TrendingUp, Trash2, Edit,
 } from "lucide-react";
-import {
-  bloodStockData, bloodTypes, bloodRequestsData,
-  BloodType,
-} from "@/services/mockData";
+import { bloodTypes, BloodType } from "@/services/mockData";
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
 
@@ -108,10 +105,10 @@ function CountUp({ target }: { target: number }) {
 // ─── Seed data ────────────────────────────────────────────────────────────────
 
 function buildInitialInventory(): InventoryItem[] {
-  return bloodStockData.map(s => ({
-    bloodGroup: s.bloodType,
-    units: s.units,
-    lastUpdated: new Date(Date.now() - Math.random() * 3_600_000),
+  return bloodTypes.map((bg) => ({
+    bloodGroup: bg,
+    units: 0,
+    lastUpdated: new Date(),
   }));
 }
 
@@ -121,12 +118,12 @@ const SEED_REQUESTS: HospRequest[] = [
   { id: "REQ-003", bloodGroup: "B+",  units: 1, urgency: "normal",   location: "Maternity",    notes: "Scheduled C-section",  status: "fulfilled", createdAt: new Date(Date.now()-2*3600000), matchedDonors: ["Riya Nair"], matchedInventoryUnits: 1 },
 ];
 
-const SEED_DONORS = [
-  { id: "D-001", name: "Arjun Mehta",  bloodGroup: "A+", city: "Pune",    available: true  },
-  { id: "D-002", name: "Priya Sharma", bloodGroup: "O+", city: "Mumbai",  available: true  },
-  { id: "D-003", name: "Riya Nair",    bloodGroup: "B+", city: "Pune",    available: false },
-  { id: "D-004", name: "Karan Das",    bloodGroup: "AB-",city: "Nashik",  available: true  },
-];
+// const SEED_DONORS = [
+//   { id: "D-001", name: "Arjun Mehta",  bloodGroup: "A+", city: "Pune",    available: true  },
+//   { id: "D-002", name: "Priya Sharma", bloodGroup: "O+", city: "Mumbai",  available: true  },
+//   { id: "D-003", name: "Riya Nair",    bloodGroup: "B+", city: "Pune",    available: false },
+//   { id: "D-004", name: "Karan Das",    bloodGroup: "AB-",city: "Nashik",  available: true  },
+// ];
 
 // ─── Main Component ────────────────────────────────────────────────────────────
 
@@ -136,12 +133,10 @@ const HospitalDashboard = () => {
   // ── State ──────────────────────────────────────────────────────────────────
   const [requests, setRequests] = useState<HospRequest[]>([]);
   const [inventory, setInventory]       = useState<InventoryItem[]>(buildInitialInventory);
-  const [donors, setDonors]             = useState(SEED_DONORS.map((d: any) => ({ ...d, available: d.available ?? true })));
-  const [notifications, setNotifications] = useState<AppNotification[]>([
-    { id: "N-1", type: "alert",   message: "O- stock is critically low (15 units)", time: new Date(Date.now()-600000), read: false },
-    { id: "N-2", type: "request", message: "New critical request for O- received",   time: new Date(Date.now()-480000), read: false },
-    { id: "N-3", type: "match",   message: "2 donors matched for A+ request",        time: new Date(Date.now()-300000), read: true  },
-  ]);
+  const [donors, setDonors] = useState<
+  { id: string; name: string; bloodGroup: BloodType; city: string; available: boolean }[]
+  >([]);
+  const [notifications, setNotifications] = useState<AppNotification[]>([]);
 
   const [activeTab, setActiveTab]       = useState("overview");
   const [detailReq, setDetailReq]       = useState<HospRequest | null>(null);
@@ -162,43 +157,98 @@ const HospitalDashboard = () => {
   }, []);
 
   // Simulate a new request arriving occasionally
-  useEffect(() => {
-    if (tick > 0 && tick % 4 === 0) {
-      const groups: BloodType[] = ["O+", "B-", "AB+"];
-      const urgencies: UrgencyLevel[] = ["normal", "urgent", "critical"];
-      const newReq: HospRequest = {
-        id: `REQ-${String(requests.length + 1).padStart(3, "0")}`,
-        bloodGroup: groups[tick % groups.length],
-        units: (tick % 3) + 1,
-        urgency: urgencies[tick % urgencies.length],
-        location: "Emergency Ward",
-        notes: "Auto-simulated request",
-        status: "pending",
-        createdAt: new Date(),
-        matchedDonors: [],
-        matchedInventoryUnits: 0,
-      };
-      setRequests(prev => [newReq, ...prev]);
-      addNotification("request", `New ${newReq.urgency} request for ${newReq.bloodGroup} (${newReq.units}u)`);
-    }
-  }, [tick]); // eslint-disable-line
+  // useEffect(() => {
+  //   if (tick > 0 && tick % 4 === 0) {
+  //     const groups: BloodType[] = ["O+", "B-", "AB+"];
+  //     const urgencies: UrgencyLevel[] = ["normal", "urgent", "critical"];
+  //     const newReq: HospRequest = {
+  //       id: `REQ-${String(requests.length + 1).padStart(3, "0")}`,
+  //       bloodGroup: groups[tick % groups.length],
+  //       units: (tick % 3) + 1,
+  //       urgency: urgencies[tick % urgencies.length],
+  //       location: "Emergency Ward",
+  //       notes: "Auto-simulated request",
+  //       status: "pending",
+  //       createdAt: new Date(),
+  //       matchedDonors: [],
+  //       matchedInventoryUnits: 0,
+  //     };
+  //     setRequests(prev => [newReq, ...prev]);
+  //     addNotification("request", `New ${newReq.urgency} request for ${newReq.bloodGroup} (${newReq.units}u)`);
+  //   }
+  // }, [tick]); // eslint-disable-line
 
   useEffect(() => {
-    console.log("🚀 Fetching requests...");
-  
-    const fetchRequests = async () => {
-      try {
-        const data = await api.get("/requests");
-        console.log("✅ API RESPONSE:", data);
-  
-        setRequests(data);
-      } catch (err) {
-        console.error("❌ API ERROR:", err);
-      }
-    };
-  
-    fetchRequests();
-  }, []);
+  const fetchRequests = async () => {
+    try {
+      const data = await hospitalService.getRequests();
+
+      const mapped: HospRequest[] = data.map((r) => ({
+        id: r._id,
+        bloodGroup: r.bloodGroup as BloodType,
+        units: r.unitsRequired,
+        urgency: r.urgency,
+        location: r.location || "",
+        notes: r.notes || "",
+        status:
+          r.status === "in_progress"
+            ? "matched"
+            : (r.status as "pending" | "matched" | "fulfilled" | "cancelled"),
+        createdAt: new Date(r.createdAt),
+        matchedDonors: r.matchedDonors || [],
+        matchedInventoryUnits: 0,
+      }));
+
+      setRequests(mapped);
+    } catch (err) {
+      console.error("Failed to fetch requests:", err);
+    }
+  };
+
+  fetchRequests();
+}, []);
+
+useEffect(() => {
+  const fetchInventory = async () => {
+    try {
+      const data = await hospitalService.getInventory();
+
+      const mapped: InventoryItem[] = bloodTypes.map((bg) => ({
+        bloodGroup: bg,
+        units: data.inventory?.[bg] ?? 0,
+        lastUpdated: new Date(),
+      }));
+
+      setInventory(mapped);
+    } catch (err) {
+      console.error("Failed to fetch inventory:", err);
+    }
+  };
+
+  fetchInventory();
+}, []);
+
+useEffect(() => {
+  const fetchVerifiedDonors = async () => {
+    try {
+      const data = await hospitalService.getVerifiedDonors();
+
+      const mapped = data.map((d) => ({
+        id: d._id,
+        name: d.userId?.name || "Unknown",
+        bloodGroup: (d.bloodGroup || "O+") as BloodType,
+        city: d.userId?.city || "",
+        available: true,
+      }));
+
+      setDonors(mapped);
+    } catch (err) {
+      console.error("Failed to fetch verified donors:", err);
+    }
+  };
+
+  fetchVerifiedDonors();
+}, []);
 
   // ── Matching engine ─────────────────────────────────────────────────────────
   const runMatching = useCallback((req: HospRequest, inv: InventoryItem[], dons: typeof donors): MatchResult => {
@@ -234,73 +284,170 @@ const HospitalDashboard = () => {
 
   // ── Handlers ──────────────────────────────────────────────────────────────
 
-  const handleCreateRequest = () => {
-    if (!reqForm.location) { toast({ title: "Location required", variant: "destructive" }); return; }
-    const id = `REQ-${String(requests.length + 1).padStart(3, "0")}`;
-    const match = runMatching({ ...reqForm, id, status: "pending", createdAt: new Date(), matchedDonors: [], matchedInventoryUnits: 0 } as HospRequest, inventory, donors);
-    const status: RequestStatus = match.donors.length > 0 || match.inventoryUnits > 0 ? "matched" : "pending";
-    const newReq: HospRequest = { id, ...reqForm, status, createdAt: new Date(), matchedDonors: match.donors, matchedInventoryUnits: match.inventoryUnits };
-    setRequests(prev => [newReq, ...prev]);
-    addNotification("request", `Request ${id} created for ${reqForm.bloodGroup}`);
-    if (status === "matched") addNotification("match", `Match found for ${id}: ${match.donors.length} donor(s), ${match.inventoryUnits} inv. units`);
-    toast({ title: status === "matched" ? "✅ Request created & matched!" : "📋 Request created", description: `ID: ${id}` });
-    setShowCreateReq(false);
-    setReqForm({ bloodGroup: "A+", units: 1, urgency: "normal", location: "", notes: "" });
-  };
+  const handleCreateRequest = async () => {
+  if (!reqForm.location) {
+    toast({ title: "Location required", variant: "destructive" });
+    return;
+  }
 
-  const handleAddInventory = () => {
-    if (invForm.units <= 0) { toast({ title: "Units must be > 0", variant: "destructive" }); return; }
-    setInventory(prev => {
-      const existing = prev.find(i => i.bloodGroup === invForm.bloodGroup);
-      if (existing) {
-        return prev.map(i => i.bloodGroup === invForm.bloodGroup ? { ...i, units: i.units + invForm.units, lastUpdated: new Date() } : i);
-      }
-      return [...prev, { bloodGroup: invForm.bloodGroup, units: invForm.units, lastUpdated: new Date() }];
+  try {
+    const result = await hospitalService.createRequest({
+      patientName: "Patient",
+      bloodGroup: reqForm.bloodGroup,
+      unitsRequired: reqForm.units,
+      urgency: reqForm.urgency,
+      location: reqForm.location,
+      notes: reqForm.notes,
     });
-    // Re-run matching for pending requests of this blood group
-    setRequests(prev => prev.map(r => {
-      if (r.bloodGroup === invForm.bloodGroup && r.status === "pending") {
-        const updatedInv = inventory.map(i => i.bloodGroup === invForm.bloodGroup ? { ...i, units: i.units + invForm.units } : i);
-        const m = runMatching(r, updatedInv, donors);
-        return { ...r, status: "matched" as RequestStatus, matchedDonors: m.donors, matchedInventoryUnits: m.inventoryUnits };
-      }
-      return r;
-    }));
-    addNotification("alert", `Inventory updated: +${invForm.units} units of ${invForm.bloodGroup}`);
+
+    const r = result.request;
+
+    const newReq: HospRequest = {
+      id: r._id,
+      bloodGroup: r.bloodGroup as BloodType,
+      units: r.unitsRequired,
+      urgency: r.urgency,
+      location: r.location || "",
+      notes: r.notes || "",
+      status:
+        r.status === "in_progress"
+          ? "matched"
+          : (r.status as "pending" | "matched" | "fulfilled" | "cancelled"),
+      createdAt: new Date(r.createdAt),
+      matchedDonors: r.matchedDonors || [],
+      matchedInventoryUnits: 0,
+    };
+
+    setRequests((prev) => [newReq, ...prev]);
+
+    toast({
+      title: "✅ Request created",
+      description: `Saved to backend successfully`,
+    });
+
+    setShowCreateReq(false);
+    setReqForm({
+      bloodGroup: "A+" as BloodType,
+      units: 1,
+      urgency: "normal" as UrgencyLevel,
+      location: "",
+      notes: "",
+    });
+  } catch (err) {
+    toast({
+      title: "Failed to create request",
+      description: err instanceof Error ? err.message : "Server error",
+      variant: "destructive",
+    });
+  }
+};
+
+  const handleAddInventory = async () => {
+  if (invForm.units <= 0) {
+    toast({ title: "Units must be > 0", variant: "destructive" });
+    return;
+  }
+
+  try {
+    const existing = inventory.find((i) => i.bloodGroup === invForm.bloodGroup);
+    const newUnits = (existing?.units || 0) + invForm.units;
+
+    await hospitalService.updateInventory({
+      bloodGroup: invForm.bloodGroup,
+      units: newUnits,
+    });
+
+    setInventory((prev) =>
+      prev.map((i) =>
+        i.bloodGroup === invForm.bloodGroup
+          ? { ...i, units: newUnits, lastUpdated: new Date() }
+          : i
+      )
+    );
+
     toast({ title: "Inventory updated" });
     setShowAddInv(false);
-    setInvForm({ bloodGroup: "A+", units: 0 });
-  };
+    setInvForm({ bloodGroup: "A+" as BloodType, units: 0 });
+    setEditInvItem(null);
+  } catch (err) {
+    toast({
+      title: "Failed to update inventory",
+      description: err instanceof Error ? err.message : "Server error",
+      variant: "destructive",
+    });
+  }
+};
 
-  const handleFulfill = (id: string) => {
-    setRequests(prev => prev.map(r => {
-      if (r.id !== id) return r;
-      // Deduct from inventory
-      setInventory(inv => inv.map(i =>
-        i.bloodGroup === r.bloodGroup ? { ...i, units: Math.max(0, i.units - r.units), lastUpdated: new Date() } : i
-      ));
-      addNotification("fulfilled", `Request ${id} fulfilled — ${r.units}u of ${r.bloodGroup} deducted`);
-      toast({ title: "✅ Request fulfilled" });
-      return { ...r, status: "fulfilled" as RequestStatus };
-    }));
+
+  const handleFulfill = async (id: string) => {
+  try {
+    await hospitalService.updateRequestStatus(id, "fulfilled");
+
+    setRequests((prev) =>
+      prev.map((r) => (r.id === id ? { ...r, status: "fulfilled" } : r))
+    );
+
+    toast({ title: "✅ Request fulfilled" });
     setDetailReq(null);
-  };
+  } catch (err) {
+    toast({
+      title: "Failed to fulfill request",
+      description: err instanceof Error ? err.message : "Server error",
+      variant: "destructive",
+    });
+  }
+};
 
-  const handleCancel = (id: string) => {
-    setRequests(prev => prev.map(r => r.id === id ? { ...r, status: "cancelled" as RequestStatus } : r));
+  const handleCancel = async (id: string) => {
+  try {
+    await hospitalService.updateRequestStatus(id, "cancelled");
+
+    setRequests((prev) =>
+      prev.map((r) => (r.id === id ? { ...r, status: "cancelled" } : r))
+    );
+
     toast({ title: "Request cancelled" });
     setDetailReq(null);
-  };
+  } catch (err) {
+    toast({
+      title: "Failed to cancel request",
+      description: err instanceof Error ? err.message : "Server error",
+      variant: "destructive",
+    });
+  }
+};
 
-  const toggleDonorAvailability = (id: string) => {
-    setDonors(prev => prev.map(d => d.id === id ? { ...d, available: !d.available } : d));
-  };
+  const toggleDonorAvailability = (_id: string) => {
+  toast({
+    title: "Not implemented yet",
+    description: "Donor availability is currently managed from donor profiles.",
+  });
+};
 
-  const deleteInventory = (bg: BloodType) => {
-    setInventory(prev => prev.filter(i => i.bloodGroup !== bg));
-    toast({ title: `${bg} removed from inventory` });
-  };
+  const deleteInventory = async (bg: BloodType) => {
+  try {
+    await hospitalService.updateInventory({
+      bloodGroup: bg,
+      units: 0,
+    });
 
+    setInventory((prev) =>
+      prev.map((i) =>
+        i.bloodGroup === bg
+          ? { ...i, units: 0, lastUpdated: new Date() }
+          : i
+      )
+    );
+
+    toast({ title: `${bg} inventory cleared` });
+  } catch (err) {
+    toast({
+      title: "Failed to clear inventory",
+      description: err instanceof Error ? err.message : "Server error",
+      variant: "destructive",
+    });
+  }
+};
   const markAllRead = () => setNotifications(prev => prev.map(n => ({ ...n, read: true })));
 
   // ── Render ─────────────────────────────────────────────────────────────────

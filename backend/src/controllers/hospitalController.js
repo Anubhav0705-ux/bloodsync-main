@@ -291,8 +291,46 @@ const getAnalytics = asyncHandler(async (req, res) => {
   });
 });
 
+// GET /api/hospital/inventory
+const getInventory = asyncHandler(async (req, res) => {
+  const profile = await HospitalProfile.findOne({ userId: req.user._id });
+
+  if (!profile) {
+    return errorResponse(res, 404, "Hospital profile not found");
+  }
+
+  return successResponse(res, 200, "Inventory fetched successfully", {
+    inventory: profile.bloodStockSummary || {},
+  });
+});
+
+// PUT /api/hospital/inventory
+const updateInventory = asyncHandler(async (req, res) => {
+  const { bloodGroup, units } = req.body;
+
+  if (!bloodGroup || typeof units !== "number") {
+    return errorResponse(res, 400, "bloodGroup and units are required");
+  }
+
+  const profile = await HospitalProfile.findOne({ userId: req.user._id });
+
+  if (!profile) {
+    return errorResponse(res, 404, "Hospital profile not found");
+  }
+
+  // Update stock
+  profile.bloodStockSummary.set(bloodGroup, units);
+
+  await profile.save();
+
+  return successResponse(res, 200, "Inventory updated successfully", {
+    bloodGroup,
+    units,
+  });
+});
 module.exports = {
   getProfile, updateProfile, getDashboard, createRequest,
   getRequests, getRequestById, updateRequestStatus,
   getPendingDonors, verifyDonor, getVerifiedDonors, getAnalytics,
+  getInventory, updateInventory
 };

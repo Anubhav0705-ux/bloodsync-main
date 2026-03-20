@@ -21,7 +21,7 @@ import Unauthorized from "./pages/public/Unauthorized";
 
 // Admin
 import AdminUserVerification from "./pages/admin/AdminUserVerification";
-import Dashboard from "./pages/admin/Dashboard";
+import Dashboard from "./pages/admin/OldDashboardBackup";
 
 // Donor
 import DonorRegistration from "./pages/donor/DonorRegistration";
@@ -36,6 +36,7 @@ import BloodInventory from "./pages/hospital/BloodInventory";
 import Notifications from "./pages/Notifications";
 import Profile from "./pages/Profile";
 import NotFound from "./pages/NotFound";
+import AdminDashboard from "./pages/admin/AdminDashboard";
 
 const queryClient = new QueryClient();
 
@@ -88,7 +89,7 @@ const App = () => (
                     path="/admin/dashboard"
                     element={
                       <ProtectedRoute roles={["admin"]} redirectTo="/admin/login">
-                        <Dashboard />
+                        <AdminDashboard />
                       </ProtectedRoute>
                     }
                   />

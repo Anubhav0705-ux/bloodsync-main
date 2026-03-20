@@ -4,14 +4,12 @@ export interface BackendUser {
   _id: string;
   name: string;
   email: string;
-  role: "donor" | "hospital";
+  role: "donor" | "hospital" | "admin";
   phone?: string;
   city?: string;
-  isActive: boolean;
-  createdAt: string;
 }
 
-export interface AuthResponse {
+export interface LoginResponse {
   token: string;
   user: BackendUser;
 }
@@ -21,18 +19,22 @@ export interface MeResponse {
   profile: Record<string, unknown> | null;
 }
 
+export interface SignupPayload {
+  name: string;
+  email: string;
+  password: string;
+  role: "donor" | "hospital";
+  phone?: string;
+  city?: string;
+}
+
 export const authService = {
-  signup: (payload: {
-    name: string;
-    email: string;
-    password: string;
-    role: "donor" | "hospital";
-    phone?: string;
-    city?: string;
-  }) => api.post<AuthResponse>("/api/auth/signup", payload),
-
   login: (email: string, password: string) =>
-    api.post<AuthResponse>("/api/auth/login", { email, password }),
+    api.post<LoginResponse>("/api/auth/login", { email, password }),
 
-  getMe: () => api.get<MeResponse>("/api/auth/me"),
+  signup: (payload: SignupPayload) =>
+    api.post<LoginResponse>("/api/auth/signup", payload),
+
+  getMe: () =>
+    api.get<MeResponse>("/api/auth/me"),
 };

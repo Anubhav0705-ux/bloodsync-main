@@ -106,6 +106,15 @@ export interface UpdateHospitalProfilePayload {
   phone?: string;
 }
 
+export interface HospitalInventoryResponse {
+  inventory: Record<string, number>;
+}
+
+export interface UpdateInventoryPayload {
+  bloodGroup: BloodGroup;
+  units: number;
+}
+
 export const hospitalService = {
   getProfile: () => api.get<HospitalProfile>("/api/hospital/profile"),
 
@@ -127,6 +136,7 @@ export const hospitalService = {
     if (filters?.bloodGroup) params.set("bloodGroup", filters.bloodGroup);
     if (filters?.urgency) params.set("urgency", filters.urgency);
     const query = params.toString();
+
     return api.get<BloodRequestRecord[]>(
       `/api/hospital/requests${query ? `?${query}` : ""}`
     );
@@ -138,7 +148,10 @@ export const hospitalService = {
   updateRequestStatus: (
     id: string,
     status: "pending" | "matched" | "in_progress" | "fulfilled" | "cancelled"
-  ) => api.put<BloodRequestRecord>(`/api/hospital/request/${id}/status`, { status }),
+  ) =>
+    api.put<BloodRequestRecord>(`/api/hospital/request/${id}/status`, {
+      status,
+    }),
 
   getPendingDonors: () =>
     api.get<PendingDonor[]>("/api/hospital/donors/pending"),
@@ -163,10 +176,20 @@ export const hospitalService = {
     if (filters?.city) params.set("city", filters.city);
     if (filters?.availability) params.set("availability", filters.availability);
     const query = params.toString();
+
     return api.get<PendingDonor[]>(
       `/api/hospital/donors/verified${query ? `?${query}` : ""}`
     );
   },
 
   getAnalytics: () => api.get<HospitalAnalytics>("/api/hospital/analytics"),
+
+  getInventory: () =>
+    api.get<HospitalInventoryResponse>("/api/hospital/inventory"),
+
+  updateInventory: (payload: UpdateInventoryPayload) =>
+    api.put<{ bloodGroup: BloodGroup; units: number }>(
+      "/api/hospital/inventory",
+      payload
+    ),
 };
