@@ -7,36 +7,47 @@ const Notification = require("../models/Notification");
 const asyncHandler = require("../utils/asyncHandler");
 const { successResponse, errorResponse } = require("../utils/apiResponse");
 
-
-
 // GET /api/donor/profile
 const getProfile = asyncHandler(async (req, res) => {
   const profile = await DonorProfile.findOne({ userId: req.user._id })
     .populate("userId", "-password");
+
   if (!profile) return errorResponse(res, 404, "Donor profile not found");
+
   return successResponse(res, 200, "Profile fetched successfully", profile);
 });
 
 // PUT /api/donor/profile
 const updateProfile = asyncHandler(async (req, res) => {
   const errors = validationResult(req);
-  if (!errors.isEmpty()) return errorResponse(res, 422, "Validation failed", errors.array());
+  if (!errors.isEmpty()) {
+    return errorResponse(res, 422, "Validation failed", errors.array());
+  }
 
   const {
-    bloodGroup, age, weight, gender, lastDonationDate,
-    availabilityStatus, medicalNotes, emergencyAvailability,
-    phone, city,
+    bloodGroup,
+    age,
+    weight,
+    gender,
+    lastDonationDate,
+    availabilityStatus,
+    medicalNotes,
+    emergencyAvailability,
+    phone,
+    city,
   } = req.body;
 
   const profileUpdates = {};
   if (bloodGroup !== undefined) profileUpdates.bloodGroup = bloodGroup;
-  if (age !== undefined) profileUpdates.age = age;
-  if (weight !== undefined) profileUpdates.weight = weight;
+  if (age !== undefined) profileUpdates.age = Number(age);
+  if (weight !== undefined) profileUpdates.weight = Number(weight);
   if (gender !== undefined) profileUpdates.gender = gender;
   if (lastDonationDate !== undefined) profileUpdates.lastDonationDate = lastDonationDate;
   if (availabilityStatus !== undefined) profileUpdates.availabilityStatus = availabilityStatus;
   if (medicalNotes !== undefined) profileUpdates.medicalNotes = medicalNotes;
-  if (emergencyAvailability !== undefined) profileUpdates.emergencyAvailability = emergencyAvailability;
+  if (emergencyAvailability !== undefined) {
+    profileUpdates.emergencyAvailability = emergencyAvailability;
+  }
 
   const profile = await DonorProfile.findOneAndUpdate(
     { userId: req.user._id },
@@ -44,10 +55,10 @@ const updateProfile = asyncHandler(async (req, res) => {
     { new: true, runValidators: true }
   );
 
-  // Update user-level fields if provided
   const userUpdates = {};
-  if (phone) userUpdates.phone = phone;
-  if (city) userUpdates.city = city;
+  if (phone !== undefined) userUpdates.phone = phone;
+  if (city !== undefined) userUpdates.city = city;
+
   if (Object.keys(userUpdates).length) {
     await User.findByIdAndUpdate(req.user._id, userUpdates);
   }
@@ -62,15 +73,19 @@ const uploadDocuments = asyncHandler(async (req, res) => {
   if (req.files?.idProof?.[0]) {
     updates.idProofUrl = req.files.idProof[0].path;
   }
+
   if (req.files?.medicalCertificate?.[0]) {
     updates.medicalCertificateUrl = req.files.medicalCertificate[0].path;
   }
 
   if (!Object.keys(updates).length) {
-    return errorResponse(res, 400, "No files were uploaded. Send idProof and/or medicalCertificate");
+    return errorResponse(
+      res,
+      400,
+      "No files were uploaded. Send idProof and/or medicalCertificate"
+    );
   }
 
-  // Reset to pending whenever new docs are uploaded
   updates.verificationStatus = "pending";
 
   const profile = await DonorProfile.findOneAndUpdate(
@@ -79,7 +94,12 @@ const uploadDocuments = asyncHandler(async (req, res) => {
     { new: true }
   );
 
-  return successResponse(res, 200, "Documents uploaded successfully. Verification is pending.", profile);
+  return successResponse(
+    res,
+    200,
+    "Documents uploaded successfully. Verification is pending.",
+    profile
+  );
 });
 
 // GET /api/donor/dashboard
@@ -93,9 +113,9 @@ const getDashboard = asyncHandler(async (req, res) => {
       .limit(5),
   ]);
 
-  // Calculate next eligible donation date (90-day rule)
   let nextEligibleDate = null;
   let isEligible = true;
+
   if (profile?.lastDonationDate) {
     const next = new Date(profile.lastDonationDate);
     next.setDate(next.getDate() + 90);
@@ -120,7 +140,6 @@ const getDashboard = asyncHandler(async (req, res) => {
 });
 
 // GET /api/donor/requests
-// GET /api/donor/requests
 const getRelevantRequests = asyncHandler(async (req, res) => {
   const [profile, user] = await Promise.all([
     DonorProfile.findOne({ userId: req.user._id }),
@@ -131,32 +150,15 @@ const getRelevantRequests = asyncHandler(async (req, res) => {
     return errorResponse(res, 404, "Donor profile not found");
   }
 
-<<<<<<< HEAD
-  if (profile.verificationStatus !== "verified") {
-    return successResponse(res, 200, "Matching requests fetched", []);
-  }
-
-  const request = await BloodRequest.findOne({
-    _id: req.params.id,
-    hospitalId: req.user._id,
-  })
-    .populate("matchedDonors", "name email city phone")
-    .populate("respondedDonors", "name email city phone")
-    .populate("responses.donorId", "name email city phone")
-    .sort({ createdAt: -1 });
-
-  const city = user?.city;
-  const sorted = city
-=======
   // Only verified donors should receive matching requests
   if (profile.verificationStatus !== "verified") {
     return successResponse(res, 200, "Matching requests fetched", []);
   }
 
-    // Unavailable donors should not receive matching requests
-    if (profile.availabilityStatus !== "available") {
-      return successResponse(res, 200, "Matching requests fetched", []);
-    }
+  // Unavailable donors should not receive matching requests
+  if (profile.availabilityStatus !== "available") {
+    return successResponse(res, 200, "Matching requests fetched", []);
+  }
 
   // Only donors with a blood group can be matched
   if (!profile.bloodGroup) {
@@ -179,21 +181,15 @@ const getRelevantRequests = asyncHandler(async (req, res) => {
   const donorCity = user?.city?.trim()?.toLowerCase();
 
   const sorted = donorCity
->>>>>>> a2aeea4 (Almost Final Commit)
     ? [
-        ...requests.filter(
-          (r) => r.city?.trim()?.toLowerCase() === donorCity
-        ),
-        ...requests.filter(
-          (r) => r.city?.trim()?.toLowerCase() !== donorCity
-        ),
+        ...requests.filter((r) => r.city?.trim()?.toLowerCase() === donorCity),
+        ...requests.filter((r) => r.city?.trim()?.toLowerCase() !== donorCity),
       ]
     : requests;
 
   return successResponse(res, 200, "Matching requests fetched", sorted);
 });
 
-// POST /api/donor/respond/:requestId
 // POST /api/donor/respond/:requestId
 const respondToRequest = asyncHandler(async (req, res) => {
   const { status } = req.body;
@@ -283,6 +279,7 @@ const getDonations = asyncHandler(async (req, res) => {
 // GET /api/donor/certificates
 const getCertificates = asyncHandler(async (req, res) => {
   const profile = await DonorProfile.findOne({ userId: req.user._id });
+
   return successResponse(res, 200, "Certificates fetched", {
     certificateUrls: profile?.certificateUrls || [],
     totalDonations: profile?.totalDonations || 0,
@@ -296,15 +293,19 @@ const getAnalytics = asyncHandler(async (req, res) => {
     Donation.find({ donorId: req.user._id }).sort("-donationDate"),
   ]);
 
-  // Group donations by month/year
   const monthlyMap = {};
+
   donations.forEach((d) => {
     const date = new Date(d.donationDate);
     const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
     const label = date.toLocaleDateString("en-US", { month: "short", year: "2-digit" });
-    if (!monthlyMap[key]) monthlyMap[key] = { month: label, donations: 0, livesSaved: 0 };
+
+    if (!monthlyMap[key]) {
+      monthlyMap[key] = { month: label, donations: 0, livesSaved: 0 };
+    }
+
     monthlyMap[key].donations += 1;
-    monthlyMap[key].livesSaved += 3; // standard: 1 donation = ~3 lives
+    monthlyMap[key].livesSaved += 3;
   });
 
   const monthlyDonations = Object.entries(monthlyMap)
