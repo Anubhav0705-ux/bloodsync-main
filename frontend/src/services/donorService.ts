@@ -62,15 +62,31 @@ export interface BloodRequestItem {
   createdAt: string;
 }
 
-export interface Donation {
+export type Donation = {
   _id: string;
   donorId: string;
-  hospitalId?: { _id: string; name: string; city?: string };
-  donationDate: string;
+
+  hospitalId?: {
+    _id?: string;
+    name?: string;
+    city?: string;
+  } | string;
+
+  requestId?: {
+    _id?: string;
+    bloodGroup?: string;
+    patientName?: string;
+    location?: string;
+    city?: string;
+  } | string;
+
+  bloodGroup?: string;
   units: number;
-  bloodGroup?: BloodGroup;
-  certificateUrl?: string;
-}
+  donationDate: string;
+
+  status?: "scheduled" | "completed" | "cancelled";
+  notes?: string;
+};
 
 export interface DonorAnalytics {
   totalDonations: number;
@@ -103,6 +119,28 @@ export interface UpdateDonorProfilePayload {
   emergencyAvailability?: boolean;
   phone?: string;
   city?: string;
+}
+
+export interface DonationRecord {
+  _id: string;
+  donorId: string;
+  hospitalId?: {
+    _id?: string;
+    name?: string;
+    city?: string;
+  };
+  requestId?: {
+    _id?: string;
+    bloodGroup?: string;
+    patientName?: string;
+    location?: string;
+    city?: string;
+  };
+  bloodGroup: string;
+  units: number;
+  donationDate: string;
+  status: "scheduled" | "completed" | "cancelled";
+  notes?: string;
 }
 
 export const donorService = {

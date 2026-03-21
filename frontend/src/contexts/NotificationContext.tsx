@@ -82,11 +82,16 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (isAuthenticated && user && user.role !== "admin") {
       fetchNotifications();
+  
+      const interval = setInterval(() => {
+        fetchNotifications();
+      }, 15000);
+  
+      return () => clearInterval(interval);
     } else {
-      // Clear notifications when logged out or admin
       setNotifications([]);
     }
-  }, [isAuthenticated, user?.role]); // eslint-disable-line
+  }, [isAuthenticated, user?.role, fetchNotifications]); // eslint-disable-line
 
   const unreadCount = notifications.filter(n => !n.isRead).length;
 

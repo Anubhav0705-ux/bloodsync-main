@@ -170,7 +170,10 @@ const DonorDashboard = () => {
   // Fetch dashboard + donation history from backend
   useEffect(() => {
     let cancelled = false;
+<<<<<<< HEAD
     setApiLoading(true);
+=======
+>>>>>>> a2aeea4 (Almost Final Commit)
   
     const loadData = async () => {
       const [dashRes, donationsRes, requestsRes] = await Promise.allSettled([
@@ -199,7 +202,10 @@ const DonorDashboard = () => {
       }
   
       if (requestsRes.status === "fulfilled") {
+<<<<<<< HEAD
         console.log("Matched donor requests:", requestsRes.value);
+=======
+>>>>>>> a2aeea4 (Almost Final Commit)
         setMatchedRequests(requestsRes.value);
       } else {
         console.error("Requests API failed:", requestsRes.reason);
@@ -212,7 +218,11 @@ const DonorDashboard = () => {
       ) {
         toast({
           title: "Some donor data failed to load",
+<<<<<<< HEAD
           description: "Parts of the dashboard are using fallback data.",
+=======
+          description: "Parts of the dashboard may be outdated.",
+>>>>>>> a2aeea4 (Almost Final Commit)
           variant: "destructive",
         });
       }
@@ -222,8 +232,18 @@ const DonorDashboard = () => {
   
     loadData();
   
+<<<<<<< HEAD
     return () => {
       cancelled = true;
+=======
+    const interval = setInterval(() => {
+      loadData();
+    }, 15000);
+  
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+>>>>>>> a2aeea4 (Almost Final Commit)
     };
   }, [toast]);
 
@@ -550,16 +570,59 @@ const DonorDashboard = () => {
                         </TableHeader>
                         <TableBody>
                           {donations.length === 0 && (
-                            <TableRow><TableCell colSpan={4} className="text-center text-sm text-muted-foreground py-6">No donation records yet.</TableCell></TableRow>
-                          )}
-                          {donations.map(d => (
-                            <TableRow key={d._id} className="hover:bg-muted/50 transition-colors">
-                              <TableCell className="text-sm">{new Date(d.donationDate).toLocaleDateString()}</TableCell>
-                              <TableCell className="text-sm">{typeof d.hospitalId === "object" && d.hospitalId ? d.hospitalId.name : "—"}</TableCell>
-                              <TableCell><Badge variant="outline" className="text-xs">{d.bloodGroup ?? "—"}</Badge></TableCell>
-                              <TableCell className="text-sm font-medium">{d.units}</TableCell>
+                            <TableRow>
+                              <TableCell colSpan={5} className="text-center text-sm text-muted-foreground py-6">
+                                No donation records yet.
+                              </TableCell>
                             </TableRow>
-                          ))}
+                          )}
+
+                          {donations.map((d) => {
+                            const bloodGroup =
+                              d.bloodGroup ||
+                              (typeof d.requestId === "object" ? d.requestId?.bloodGroup : null);
+
+                            const hospitalName =
+                              typeof d.hospitalId === "object" && d.hospitalId
+                                ? d.hospitalId.name
+                                : "—";
+
+                            return (
+                              <TableRow key={d._id} className="hover:bg-muted/50 transition-colors">
+                                <TableCell className="text-sm">
+                                  {new Date(d.donationDate).toLocaleDateString()}
+                                </TableCell>
+
+                                <TableCell className="text-sm font-medium">
+                                  {hospitalName}
+                                </TableCell>
+
+                                <TableCell>
+                                  <Badge variant="outline" className="text-xs">
+                                    {bloodGroup || "—"}
+                                  </Badge>
+                                </TableCell>
+
+                                <TableCell className="text-sm font-medium">
+                                  {d.units}
+                                </TableCell>
+
+                                <TableCell>
+                                  <Badge
+                                    className={
+                                      d.status === "completed"
+                                        ? "bg-emerald-100 text-emerald-700"
+                                        : d.status === "cancelled"
+                                        ? "bg-red-100 text-red-700"
+                                        : "bg-gray-100 text-gray-600"
+                                    }
+                                  >
+                                    {d.status}
+                                  </Badge>
+                                </TableCell>
+                              </TableRow>
+                            );
+                          })}
                         </TableBody>
                       </Table>
                     </CardContent>

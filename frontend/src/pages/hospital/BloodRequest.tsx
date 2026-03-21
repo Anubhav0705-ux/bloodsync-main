@@ -3,12 +3,26 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+<<<<<<< HEAD
 import { Clock, Users, Phone, Building, CheckCircle2, LifeBuoy, MapPin } from "lucide-react";
+=======
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Clock, Users, Phone, Building, CheckCircle2, LifeBuoy, MapPin, Eye } from "lucide-react";
+>>>>>>> a2aeea4 (Almost Final Commit)
 import { useEffect, useState } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { motion, AnimatePresence } from "framer-motion";
 import BloodGroupSelector from "@/components/forms/BloodGroupSelector";
+<<<<<<< HEAD
 import RequestCard from "@/components/cards/RequestCard";
+=======
+>>>>>>> a2aeea4 (Almost Final Commit)
 import { Badge } from "@/components/ui/badge";
 import { hospitalService } from "@/services/hospitalService";
 
@@ -32,12 +46,34 @@ type RequestCardType = {
   status: string;
   createdAt: string;
 };
+<<<<<<< HEAD
+=======
+
+const urgencyBadgeClass = (urgency: string) => {
+  if (urgency === "critical") return "bg-red-100 text-red-700 border-red-200";
+  if (urgency === "urgent") return "bg-amber-100 text-amber-700 border-amber-200";
+  return "bg-blue-100 text-blue-700 border-blue-200";
+};
+
+const statusBadgeClass = (status: string) => {
+  if (status === "fulfilled") return "bg-emerald-100 text-emerald-700 border-emerald-200";
+  if (status === "cancelled") return "bg-gray-100 text-gray-600 border-gray-200";
+  if (status === "matched" || status === "in_progress") return "bg-blue-100 text-blue-700 border-blue-200";
+  return "bg-amber-100 text-amber-700 border-amber-200";
+};
+>>>>>>> a2aeea4 (Almost Final Commit)
 
 const BloodRequest = () => {
   const [submitted, setSubmitted] = useState(false);
   const [requests, setRequests] = useState<RequestCardType[]>([]);
   const [loadingRequests, setLoadingRequests] = useState(true);
   const [formSubmitting, setFormSubmitting] = useState(false);
+<<<<<<< HEAD
+=======
+  const [selectedRequest, setSelectedRequest] = useState<any>(null);
+  const [isRequestDetailOpen, setIsRequestDetailOpen] = useState(false);
+  const [isLoadingRequestDetail, setIsLoadingRequestDetail] = useState(false);
+>>>>>>> a2aeea4 (Almost Final Commit)
 
   const [formData, setFormData] = useState<{
     patientName: string;
@@ -59,6 +95,26 @@ const BloodRequest = () => {
 
   const { toast } = useToast();
 
+<<<<<<< HEAD
+=======
+  const handleViewRequest = async (requestId: string) => {
+    try {
+      setIsLoadingRequestDetail(true);
+      const request = await hospitalService.getRequestById(requestId);
+      setSelectedRequest(request);
+      setIsRequestDetailOpen(true);
+    } catch (error) {
+      toast({
+        title: "Failed to load request",
+        description: error instanceof Error ? error.message : "Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoadingRequestDetail(false);
+    }
+  };
+
+>>>>>>> a2aeea4 (Almost Final Commit)
   const loadRequests = async () => {
     try {
       const requestsRes = await hospitalService.getRequests();
@@ -95,9 +151,13 @@ const BloodRequest = () => {
       try {
         setLoadingRequests(true);
 
+<<<<<<< HEAD
         const [profileRes] = await Promise.allSettled([
           hospitalService.getProfile(),
         ]);
+=======
+        const [profileRes] = await Promise.allSettled([hospitalService.getProfile()]);
+>>>>>>> a2aeea4 (Almost Final Commit)
 
         if (profileRes.status === "fulfilled") {
           const profile = profileRes.value;
@@ -169,7 +229,10 @@ const BloodRequest = () => {
       };
 
       await hospitalService.createRequest(payload);
+<<<<<<< HEAD
 
+=======
+>>>>>>> a2aeea4 (Almost Final Commit)
       await loadRequests();
 
       setSubmitted(true);
@@ -402,7 +465,56 @@ const BloodRequest = () => {
               ) : requests.length > 0 ? (
                 <div className="grid md:grid-cols-2 gap-4">
                   {requests.slice(0, 4).map((req) => (
+<<<<<<< HEAD
                     <RequestCard key={req.id} request={req as any} />
+=======
+                    <Card key={req.id} className="shadow-sm rounded-2xl">
+                      <CardContent className="p-4 space-y-4">
+                        <div className="flex items-center justify-between flex-wrap gap-2">
+                          <div className="flex items-center gap-2">
+                            <Badge variant="outline">{req.bloodGroup || "—"}</Badge>
+                            <Badge className={urgencyBadgeClass(req.urgency)}>{req.urgency}</Badge>
+                          </div>
+                          <Badge className={statusBadgeClass(req.status)}>{req.status}</Badge>
+                        </div>
+
+                        <div>
+                          <p className="font-semibold text-foreground">{req.patientName}</p>
+                        </div>
+
+                        <div className="space-y-2 text-sm text-muted-foreground">
+                          <p className="flex items-center gap-2">
+                            <Building className="h-4 w-4" />
+                            {req.hospitalName || "Hospital"}
+                          </p>
+                          <p className="flex items-center gap-2">
+                            <MapPin className="h-4 w-4" />
+                            {req.location || "—"}
+                          </p>
+                          <p className="flex items-center gap-2">
+                            <Phone className="h-4 w-4" />
+                            {req.contactNumber || "—"}
+                          </p>
+                          <p className="flex items-center gap-2">
+                            <Clock className="h-4 w-4" />
+                            {req.createdAt}
+                          </p>
+                        </div>
+
+                        <div className="flex items-center justify-between pt-2">
+                          <p className="font-medium text-foreground">{req.unitsRequired} unit(s) needed</p>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handleViewRequest(req.id)}
+                          >
+                            <Eye className="mr-2 h-4 w-4" />
+                            View Details
+                          </Button>
+                        </div>
+                      </CardContent>
+                    </Card>
+>>>>>>> a2aeea4 (Almost Final Commit)
                   ))}
                 </div>
               ) : (
@@ -418,17 +530,27 @@ const BloodRequest = () => {
           </div>
 
           <div className="space-y-6">
+<<<<<<< HEAD
             <Card>
+=======
+          <Card>
+>>>>>>> a2aeea4 (Almost Final Commit)
               <CardHeader>
                 <CardTitle className="flex items-center text-lg">
                   <Users className="mr-2 h-5 w-5 text-primary" />
                   Matching Donors
                 </CardTitle>
                 <CardDescription>
+<<<<<<< HEAD
                   Real donor matching is not connected yet.
+=======
+                  Showing matched donors for the selected request
+>>>>>>> a2aeea4 (Almost Final Commit)
                 </CardDescription>
               </CardHeader>
+
               <CardContent className="space-y-3">
+<<<<<<< HEAD
                 <div className="p-3 border rounded-lg bg-muted/30">
                   <div className="flex items-center gap-2 mb-2">
                     <Badge variant="outline">Coming Soon</Badge>
@@ -454,6 +576,131 @@ const BloodRequest = () => {
               </CardContent>
             </Card>
 
+=======
+                {selectedRequest ? (
+                  selectedRequest.matchedDonors?.length ? (
+                    <div className="space-y-3">
+                      {selectedRequest.matchedDonors.map((donor: any) => {
+                        const response =
+                          selectedRequest.responses?.find(
+                            (r: any) =>
+                              (r.donorId?._id || r.donorId) === donor._id
+                          ) || null;
+
+                        return (
+                          <div key={donor._id} className="p-3 border rounded-lg bg-muted/20">
+                            <div className="flex items-start justify-between gap-3">
+                              <div>
+                                <p className="font-medium text-foreground">
+                                  {donor.name || "Unknown donor"}
+                                </p>
+                                <p className="text-sm text-muted-foreground">
+                                  {donor.city || "No city"}
+                                  {donor.phone ? ` • ${donor.phone}` : ""}
+                                </p>
+                                <p className="text-sm text-muted-foreground">
+                                  {donor.bloodGroup || selectedRequest.bloodGroup}
+                                </p>
+                              </div>
+
+                              <Badge
+                                className={
+                                  response?.status === "accepted"
+                                    ? "bg-emerald-100 text-emerald-700"
+                                    : response?.status === "declined"
+                                    ? "bg-red-100 text-red-700"
+                                    : "bg-amber-100 text-amber-700"
+                                }
+                              >
+                                {response?.status || "matched"}
+                              </Badge>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="p-3 border rounded-lg bg-muted/30">
+                      <p className="text-sm text-muted-foreground">
+                        No matched donors for this request yet.
+                      </p>
+                    </div>
+                  )
+                ) : (
+                  <div className="p-3 border rounded-lg bg-muted/30">
+                    <p className="text-sm text-muted-foreground">
+                      Open a request using <strong>View Details</strong> to see matched donors here.
+                    </p>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+            
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-lg flex items-center gap-2">
+                  🚨 Emergency Insights
+                </CardTitle>
+                <CardDescription>
+                  Real-time system awareness
+                </CardDescription>
+              </CardHeader>
+
+              <CardContent className="space-y-4">
+
+                {/* Critical Requests */}
+                <div>
+                  <p className="text-sm font-semibold mb-2">Critical Requests</p>
+
+                  {requests.filter(r => r.urgency === "critical" && r.status !== "fulfilled").length > 0 ? (
+                    requests
+                      .filter(r => r.urgency === "critical" && r.status !== "fulfilled")
+                      .slice(0, 2)
+                      .map(r => (
+                        <div key={r.id} className="p-2 border rounded-md mb-2 bg-red-50">
+                          <p className="text-sm font-medium">{r.patientName}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {r.bloodGroup} • {r.unitsRequired} units
+                          </p>
+                        </div>
+                      ))
+                  ) : (
+                    <p className="text-xs text-muted-foreground">
+                      No critical requests
+                    </p>
+                  )}
+                </div>
+
+                {/* Request Stats */}
+                <div>
+                  <p className="text-sm font-semibold mb-2">Quick Stats</p>
+
+                  <div className="grid grid-cols-2 gap-2 text-center">
+                    <div className="p-2 rounded bg-muted/30">
+                      <p className="text-lg font-bold">{requests.length}</p>
+                      <p className="text-xs text-muted-foreground">Total</p>
+                    </div>
+
+                    <div className="p-2 rounded bg-muted/30">
+                      <p className="text-lg font-bold">
+                        {requests.filter(r => r.status === "fulfilled").length}
+                      </p>
+                      <p className="text-xs text-muted-foreground">Fulfilled</p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Emergency CTA */}
+                <div className="pt-2">
+                  <Button variant="outline" size="sm" className="w-full">
+                    📞 Call Emergency Line
+                  </Button>
+                </div>
+
+              </CardContent>
+            </Card>
+
+>>>>>>> a2aeea4 (Almost Final Commit)
             <Card className="bg-primary/5 border-primary/20">
               <CardContent className="pt-6 text-center space-y-2">
                 <Clock className="mx-auto h-12 w-12 text-primary" />
@@ -470,6 +717,113 @@ const BloodRequest = () => {
           </div>
         </div>
       </div>
+
+      <Dialog
+        open={isRequestDetailOpen}
+        onOpenChange={(open) => {
+          setIsRequestDetailOpen(open);
+          if (!open) {
+            setSelectedRequest(null);
+          }
+        }}
+      >
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Blood Request Details</DialogTitle>
+            <DialogDescription>
+              Full request information and donor response details
+            </DialogDescription>
+          </DialogHeader>
+
+          {isLoadingRequestDetail ? (
+            <p className="text-sm text-muted-foreground">Loading request details...</p>
+          ) : selectedRequest ? (
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div className="p-3 rounded-lg bg-muted/30">
+                  <p className="text-xs text-muted-foreground">Patient</p>
+                  <p className="font-medium">{selectedRequest.patientName || "—"}</p>
+                </div>
+                <div className="p-3 rounded-lg bg-muted/30">
+                  <p className="text-xs text-muted-foreground">Blood Group</p>
+                  <p className="font-medium">{selectedRequest.bloodGroup || "—"}</p>
+                </div>
+                <div className="p-3 rounded-lg bg-muted/30">
+                  <p className="text-xs text-muted-foreground">Units Required</p>
+                  <p className="font-medium">{selectedRequest.unitsRequired || "—"}</p>
+                </div>
+                <div className="p-3 rounded-lg bg-muted/30">
+                  <p className="text-xs text-muted-foreground">Urgency</p>
+                  <p className="font-medium capitalize">{selectedRequest.urgency || "—"}</p>
+                </div>
+                <div className="p-3 rounded-lg bg-muted/30">
+                  <p className="text-xs text-muted-foreground">Status</p>
+                  <p className="font-medium capitalize">{selectedRequest.status || "—"}</p>
+                </div>
+                <div className="p-3 rounded-lg bg-muted/30">
+                  <p className="text-xs text-muted-foreground">Location</p>
+                  <p className="font-medium">{selectedRequest.location || selectedRequest.city || "—"}</p>
+                </div>
+                <div className="p-3 rounded-lg bg-muted/30 col-span-2">
+                  <p className="text-xs text-muted-foreground">Contact</p>
+                  <p className="font-medium">{selectedRequest.contactNumber || "—"}</p>
+                </div>
+              </div>
+
+              <div>
+                <h3 className="font-semibold mb-2">Matched Donors</h3>
+                {selectedRequest.matchedDonors?.length ? (
+                  <div className="space-y-2">
+                    {selectedRequest.matchedDonors.map((donor: any) => (
+                      <div key={donor._id} className="border rounded-lg p-3">
+                        <p className="font-medium">{donor.name || "Unknown donor"}</p>
+                        <p className="text-sm text-muted-foreground">
+                          {donor.city || "No city"} {donor.phone ? `• ${donor.phone}` : ""}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-sm text-muted-foreground">No matched donors yet.</p>
+                )}
+              </div>
+
+              <div>
+                <h3 className="font-semibold mb-2">Donor Responses</h3>
+                {selectedRequest.responses?.length ? (
+                  <div className="space-y-2">
+                    {selectedRequest.responses.map((resp: any, index: number) => (
+                      <div key={resp.donorId?._id || index} className="border rounded-lg p-3 flex items-center justify-between">
+                        <div>
+                          <p className="font-medium">{resp.donorId?.name || "Unknown donor"}</p>
+                          <p className="text-sm text-muted-foreground">
+                            {resp.donorId?.city || "No city"}
+                          </p>
+                        </div>
+                        <Badge
+                          className={
+                            resp.status === "accepted"
+                              ? "bg-emerald-100 text-emerald-700"
+                              : resp.status === "declined"
+                              ? "bg-red-100 text-red-700"
+                              : "bg-gray-100 text-gray-600"
+                          }
+                        >
+                          {resp.status}
+                        </Badge>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-sm text-muted-foreground">No donor responses yet.</p>
+                )}
+              </div>
+            </div>
+          ) : (
+            <p className="text-sm text-muted-foreground">No request details found.</p>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

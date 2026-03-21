@@ -131,6 +131,7 @@ const getRelevantRequests = asyncHandler(async (req, res) => {
     return errorResponse(res, 404, "Donor profile not found");
   }
 
+<<<<<<< HEAD
   if (profile.verificationStatus !== "verified") {
     return successResponse(res, 200, "Matching requests fetched", []);
   }
@@ -146,9 +147,46 @@ const getRelevantRequests = asyncHandler(async (req, res) => {
 
   const city = user?.city;
   const sorted = city
+=======
+  // Only verified donors should receive matching requests
+  if (profile.verificationStatus !== "verified") {
+    return successResponse(res, 200, "Matching requests fetched", []);
+  }
+
+    // Unavailable donors should not receive matching requests
+    if (profile.availabilityStatus !== "available") {
+      return successResponse(res, 200, "Matching requests fetched", []);
+    }
+
+  // Only donors with a blood group can be matched
+  if (!profile.bloodGroup) {
+    return successResponse(res, 200, "Matching requests fetched", []);
+  }
+
+  const requests = await BloodRequest.find({
+    bloodGroup: profile.bloodGroup,
+    status: { $in: ["pending", "matched", "in_progress"] },
+  })
+    .populate("hospitalId", "name email city phone")
+    .populate("matchedDonors", "name email city phone")
+    .populate("respondedDonors", "name email city phone")
+    .populate({
+      path: "responses.donorId",
+      select: "_id name email city phone",
+    })
+    .sort({ createdAt: -1 });
+
+  const donorCity = user?.city?.trim()?.toLowerCase();
+
+  const sorted = donorCity
+>>>>>>> a2aeea4 (Almost Final Commit)
     ? [
-        ...requests.filter((r) => r.city === city),
-        ...requests.filter((r) => r.city !== city),
+        ...requests.filter(
+          (r) => r.city?.trim()?.toLowerCase() === donorCity
+        ),
+        ...requests.filter(
+          (r) => r.city?.trim()?.toLowerCase() !== donorCity
+        ),
       ]
     : requests;
 
@@ -236,7 +274,9 @@ const respondToRequest = asyncHandler(async (req, res) => {
 const getDonations = asyncHandler(async (req, res) => {
   const donations = await Donation.find({ donorId: req.user._id })
     .populate("hospitalId", "name city")
+    .populate("requestId", "bloodGroup patientName location city")
     .sort("-donationDate");
+
   return successResponse(res, 200, "Donation history fetched", donations);
 });
 

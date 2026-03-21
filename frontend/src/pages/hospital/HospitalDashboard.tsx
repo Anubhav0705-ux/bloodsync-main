@@ -60,7 +60,10 @@ import {
 
 const bloodTypes = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"] as const;
 type BloodType = (typeof bloodTypes)[number];
+<<<<<<< HEAD
 
+=======
+>>>>>>> a2aeea4 (Almost Final Commit)
 
 type UrgencyLevel = "normal" | "urgent" | "critical";
 type RequestStatus = "pending" | "matched" | "fulfilled" | "cancelled";
@@ -165,11 +168,20 @@ const HospitalDashboard = () => {
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState("overview");
   const [detailReq, setDetailReq] = useState<HospRequest | null>(null);
+<<<<<<< HEAD
+=======
+  const [fullRequest, setFullRequest] = useState<BloodRequestDetailRecord | null>(null);
+  const [isDetailOpen, setIsDetailOpen] = useState(false);
+
+>>>>>>> a2aeea4 (Almost Final Commit)
   const [showCreateReq, setShowCreateReq] = useState(false);
   const [showAddInv, setShowAddInv] = useState(false);
   const [showNotifs, setShowNotifs] = useState(false);
   const [editInvItem, setEditInvItem] = useState<InventoryItem | null>(null);
+<<<<<<< HEAD
   const [fullRequest, setFullRequest] = useState<BloodRequestDetailRecord | null>(null);
+=======
+>>>>>>> a2aeea4 (Almost Final Commit)
 
   const [reqForm, setReqForm] = useState({
     bloodGroup: "A+" as BloodType,
@@ -183,6 +195,7 @@ const HospitalDashboard = () => {
     bloodGroup: "A+" as BloodType,
     units: 0,
   });
+<<<<<<< HEAD
 
   const addNotification = useCallback(
     (type: AppNotification["type"], message: string) => {
@@ -380,6 +393,254 @@ const HospitalDashboard = () => {
     }
   };
 
+=======
+
+  const addNotification = useCallback(
+    (type: AppNotification["type"], message: string) => {
+      setNotifications((prev) => [
+        {
+          id: `N-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          type,
+          message,
+          time: new Date(),
+          read: false,
+        },
+        ...prev,
+      ]);
+    },
+    []
+  );
+
+  const runMatching = useCallback(
+    (
+      req: HospRequest,
+      inv: InventoryItem[],
+      dons: { id: string; name: string; bloodGroup: BloodType; city: string; available: boolean }[]
+    ): MatchResult => {
+      const matchedDonors = dons
+        .filter((d) => d.available && d.bloodGroup === req.bloodGroup)
+        .map((d) => d.name);
+
+      const invEntry = inv.find((i) => i.bloodGroup === req.bloodGroup);
+      const inventoryUnits = invEntry ? Math.min(invEntry.units, req.units) : 0;
+
+      return {
+        donors: matchedDonors,
+        inventoryUnits,
+      };
+    },
+    []
+  );
+
+  const loadRequests = useCallback(async () => {
+    const data = await hospitalService.getRequests();
+
+    const mapped: HospRequest[] = data.map((r: any) => ({
+      id: r._id || r.id,
+      bloodGroup: (r.bloodGroup || "O+") as BloodType,
+      units: Number(r.unitsRequired || 0),
+      urgency: (r.urgency || "normal") as UrgencyLevel,
+      location: r.location || "",
+      notes: r.notes || "",
+      status: r.status === "in_progress" ? "matched" : (r.status as RequestStatus),
+      createdAt: r.createdAt ? new Date(r.createdAt) : new Date(),
+      matchedDonors: Array.isArray(r.matchedDonors) ? r.matchedDonors : [],
+      matchedInventoryUnits: 0,
+    }));
+
+    setRequests(mapped);
+  }, []);
+
+  const loadInventory = useCallback(async () => {
+    const data = await hospitalService.getInventory();
+
+    const mapped: InventoryItem[] = bloodTypes.map((bg) => ({
+      bloodGroup: bg,
+      units: data.inventory?.[bg] ?? 0,
+      lastUpdated: new Date(),
+    }));
+
+    setInventory(mapped);
+  }, []);
+
+  const loadDonors = useCallback(async () => {
+    const data = await hospitalService.getVerifiedDonors();
+
+    const mapped = data.map((d: any) => ({
+      id: d._id || d.id,
+      name: d.userId?.name || "Unknown",
+      bloodGroup: (d.bloodGroup || "O+") as BloodType,
+      city: d.userId?.city || "",
+      available: true,
+    }));
+
+    setDonors(mapped);
+  }, []);
+
+  const openRequestDetail = async (requestId: string, summary?: HospRequest) => {
+    try {
+      const data = await hospitalService.getRequestById(requestId);
+      setFullRequest(data);
+
+      if (summary) {
+        setDetailReq(summary);
+      } else {
+        setDetailReq({
+          id: data._id || requestId,
+          bloodGroup: (data.bloodGroup || "O+") as BloodType,
+          units: Number(data.unitsRequired || 0),
+          urgency: (data.urgency || "normal") as UrgencyLevel,
+          location: data.location || data.city || "",
+          notes: data.notes || "",
+          status: data.status === "in_progress" ? "matched" : (data.status as RequestStatus),
+          createdAt: data.createdAt ? new Date(data.createdAt) : new Date(),
+          matchedDonors: Array.isArray(data.matchedDonors)
+            ? data.matchedDonors.map((d: any) => d._id || d.id || d.name)
+            : [],
+          matchedInventoryUnits: 0,
+        });
+      }
+
+      setIsDetailOpen(true);
+    } catch (err) {
+      console.error("Failed to load request details:", err);
+      toast({
+        title: "Failed to load request details",
+        description: err instanceof Error ? err.message : "Could not fetch donor response details.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  useEffect(() => {
+    let cancelled = false;
+  
+    const loadAll = async () => {
+      try {
+        if (!cancelled) {
+          setLoading(true);
+        }
+  
+        await Promise.all([loadRequests(), loadInventory(), loadDonors()]);
+      } catch (err) {
+        console.error("Failed to load hospital dashboard:", err);
+        if (!cancelled) {
+          toast({
+            title: "Failed to load dashboard",
+            description: "Could not fetch dashboard data from backend.",
+            variant: "destructive",
+          });
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    };
+  
+    loadAll();
+  
+    const interval = setInterval(() => {
+      loadRequests();
+      loadInventory();
+      loadDonors();
+    }, 15000);
+  
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, [loadRequests, loadInventory, loadDonors, toast]);
+
+  const stats = useMemo(
+    () => ({
+      total: requests.length,
+      active: requests.filter((r) => r.status === "pending" || r.status === "matched").length,
+      fulfilled: requests.filter((r) => r.status === "fulfilled").length,
+      totalUnits: inventory.reduce((s, i) => s + i.units, 0),
+      donors: donors.length,
+    }),
+    [requests, inventory, donors]
+  );
+
+  const unreadCount = notifications.filter((n) => !n.read).length;
+  const lowStock = inventory.filter((i) => i.units < 20);
+
+  const handleCreateRequest = async () => {
+    if (!reqForm.location.trim()) {
+      toast({
+        title: "Location required",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    try {
+      const result = await hospitalService.createRequest({
+        patientName: "Patient",
+        bloodGroup: reqForm.bloodGroup as any,
+        unitsRequired: reqForm.units,
+        urgency: reqForm.urgency,
+        location: reqForm.location,
+        notes: reqForm.notes,
+      });
+
+      const r = result.request;
+
+      const newReq: HospRequest = {
+        id: r._id,
+        bloodGroup: r.bloodGroup as BloodType,
+        units: r.unitsRequired,
+        urgency: r.urgency as UrgencyLevel,
+        location: r.location || "",
+        notes: r.notes || "",
+        status: r.status === "in_progress" ? "matched" : (r.status as RequestStatus),
+        createdAt: new Date(r.createdAt),
+        matchedDonors: [],
+        matchedInventoryUnits: 0,
+      };
+
+      const match = runMatching(newReq, inventory, donors);
+      newReq.matchedDonors = match.donors;
+      newReq.matchedInventoryUnits = match.inventoryUnits;
+
+      setRequests((prev) => [newReq, ...prev]);
+
+      addNotification(
+        "request",
+        `New ${newReq.urgency} request created for ${newReq.bloodGroup} (${newReq.units} units)`
+      );
+
+      if (match.donors.length > 0 || match.inventoryUnits > 0) {
+        addNotification(
+          "match",
+          `${newReq.bloodGroup} request has ${match.donors.length} donor match(es) and ${match.inventoryUnits} inventory unit(s) available`
+        );
+      }
+
+      toast({
+        title: "Request created",
+        description: "Saved to backend successfully.",
+      });
+
+      setShowCreateReq(false);
+      setReqForm({
+        bloodGroup: "A+" as BloodType,
+        units: 1,
+        urgency: "normal" as UrgencyLevel,
+        location: "",
+        notes: "",
+      });
+    } catch (err) {
+      toast({
+        title: "Failed to create request",
+        description: err instanceof Error ? err.message : "Server error",
+        variant: "destructive",
+      });
+    }
+  };
+
+>>>>>>> a2aeea4 (Almost Final Commit)
   const handleAddInventory = async () => {
     if (invForm.units <= 0) {
       toast({
@@ -406,10 +667,14 @@ const HospitalDashboard = () => {
         )
       );
 
+<<<<<<< HEAD
       addNotification(
         "alert",
         `Inventory updated for ${invForm.bloodGroup}: now ${newUnits} units`
       );
+=======
+      addNotification("alert", `Inventory updated for ${invForm.bloodGroup}: now ${newUnits} units`);
+>>>>>>> a2aeea4 (Almost Final Commit)
 
       toast({ title: "Inventory updated" });
       setShowAddInv(false);
@@ -427,6 +692,7 @@ const HospitalDashboard = () => {
   const handleFulfill = async (id: string) => {
     try {
       await hospitalService.updateRequestStatus(id, "fulfilled");
+<<<<<<< HEAD
 
       setRequests((prev) =>
         prev.map((r) => (r.id === id ? { ...r, status: "fulfilled" } : r))
@@ -436,6 +702,27 @@ const HospitalDashboard = () => {
 
       toast({ title: "Request fulfilled" });
       setDetailReq(null);
+=======
+  
+      await loadRequests();
+  
+      if (fullRequest && fullRequest._id === id) {
+        const updated = await hospitalService.getRequestById(id);
+        setFullRequest(updated);
+        setDetailReq((prev) =>
+          prev
+            ? {
+                ...prev,
+                status: "fulfilled",
+              }
+            : prev
+        );
+      }
+  
+      addNotification("fulfilled", `Request ${id} marked as fulfilled`);
+  
+      toast({ title: "Request fulfilled" });
+>>>>>>> a2aeea4 (Almost Final Commit)
     } catch (err) {
       toast({
         title: "Failed to fulfill request",
@@ -448,6 +735,7 @@ const HospitalDashboard = () => {
   const handleCancel = async (id: string) => {
     try {
       await hospitalService.updateRequestStatus(id, "cancelled");
+<<<<<<< HEAD
 
       setRequests((prev) =>
         prev.map((r) => (r.id === id ? { ...r, status: "cancelled" } : r))
@@ -457,6 +745,27 @@ const HospitalDashboard = () => {
 
       toast({ title: "Request cancelled" });
       setDetailReq(null);
+=======
+  
+      await loadRequests();
+  
+      if (fullRequest && fullRequest._id === id) {
+        const updated = await hospitalService.getRequestById(id);
+        setFullRequest(updated);
+        setDetailReq((prev) =>
+          prev
+            ? {
+                ...prev,
+                status: "cancelled",
+              }
+            : prev
+        );
+      }
+  
+      addNotification("alert", `Request ${id} was cancelled`);
+  
+      toast({ title: "Request cancelled" });
+>>>>>>> a2aeea4 (Almost Final Commit)
     } catch (err) {
       toast({
         title: "Failed to cancel request",
@@ -499,6 +808,24 @@ const HospitalDashboard = () => {
     }
   };
 
+<<<<<<< HEAD
+=======
+  useEffect(() => {
+    if (!isDetailOpen || !detailReq?.id) return;
+  
+    const interval = setInterval(async () => {
+      try {
+        const updated = await hospitalService.getRequestById(detailReq.id);
+        setFullRequest(updated);
+      } catch (err) {
+        console.error("Failed to refresh request detail:", err);
+      }
+    }, 10000);
+  
+    return () => clearInterval(interval);
+  }, [isDetailOpen, detailReq?.id]);
+
+>>>>>>> a2aeea4 (Almost Final Commit)
   const markAllRead = () => {
     setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
   };
@@ -510,6 +837,14 @@ const HospitalDashboard = () => {
       </div>
     );
   }
+<<<<<<< HEAD
+=======
+
+  const acceptedCount = fullRequest?.responses?.filter((r: any) => r.status === "accepted").length || 0;
+  const declinedCount = fullRequest?.responses?.filter((r: any) => r.status === "declined").length || 0;
+  const matchedCount = fullRequest?.matchedDonors?.length || 0;
+  const pendingResponseCount = Math.max(matchedCount - acceptedCount - declinedCount, 0);
+>>>>>>> a2aeea4 (Almost Final Commit)
 
   return (
     <div className="min-h-screen bg-muted/20">
@@ -649,6 +984,7 @@ const HospitalDashboard = () => {
                     </TableHeader>
 
                     <TableBody>
+<<<<<<< HEAD
                     {requests.slice(0, 10).map((r) => (
                       <TableRow
                         key={r.id}
@@ -695,6 +1031,40 @@ const HospitalDashboard = () => {
                       </TableRow>
                     ))}
                   </TableBody>
+=======
+                      {requests.slice(0, 10).map((r) => (
+                        <TableRow
+                          key={r.id}
+                          className={`hover:bg-muted/30 transition-colors ${r.urgency === "critical" ? "bg-red-50/60" : ""}`}
+                        >
+                          <TableCell>
+                            <span className="font-mono font-bold text-primary">{r.bloodGroup}</span>
+                          </TableCell>
+                          <TableCell>{r.units}u</TableCell>
+                          <TableCell>
+                            <Badge className={`text-xs ${urgencyColor(r.urgency)}`}>{r.urgency}</Badge>
+                          </TableCell>
+                          <TableCell>
+                            <Badge className={`text-xs ${statusColor(r.status)}`}>{r.status}</Badge>
+                          </TableCell>
+                          <TableCell className="text-muted-foreground text-sm">
+                            {timeAgo(r.createdAt)}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="h-7 gap-1 text-xs"
+                              onClick={() => openRequestDetail(r.id, r)}
+                            >
+                              <Eye className="h-3 w-3" />
+                              View
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+>>>>>>> a2aeea4 (Almost Final Commit)
                   </Table>
                 </div>
               </CardContent>
@@ -750,6 +1120,7 @@ const HospitalDashboard = () => {
                               size="sm"
                               variant="ghost"
                               className="h-7 gap-1 text-xs"
+<<<<<<< HEAD
                               onClick={async () => {
                                 try {
                                   const data = await hospitalService.getRequestById(r.id);
@@ -764,6 +1135,9 @@ const HospitalDashboard = () => {
                                   });
                                 }
                               }}
+=======
+                              onClick={() => openRequestDetail(r.id, r)}
+>>>>>>> a2aeea4 (Almost Final Commit)
                             >
                               <Eye className="h-3 w-3" />
                               Details
@@ -1218,6 +1592,7 @@ const HospitalDashboard = () => {
       </Dialog>
 
       <Dialog
+<<<<<<< HEAD
       open={!!detailReq}
       onOpenChange={(v) => {
         if (!v) {
@@ -1226,16 +1601,34 @@ const HospitalDashboard = () => {
         }
       }}
     >
+=======
+        open={isDetailOpen}
+        onOpenChange={(v) => {
+          setIsDetailOpen(v);
+          if (!v) {
+            setDetailReq(null);
+            setFullRequest(null);
+          }
+        }}
+      >
+>>>>>>> a2aeea4 (Almost Final Commit)
         <DialogContent className="max-w-lg">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Eye className="h-5 w-5 text-primary" />
               Request Details
             </DialogTitle>
+<<<<<<< HEAD
             <DialogDescription>Full info, matched donors and inventory</DialogDescription>
           </DialogHeader>
 
           {detailReq && fullRequest &&(
+=======
+            <DialogDescription>Full info, matched donors and donor responses</DialogDescription>
+          </DialogHeader>
+
+          {detailReq && fullRequest ? (
+>>>>>>> a2aeea4 (Almost Final Commit)
             <div className="space-y-4">
               <div className="grid grid-cols-2 gap-3">
                 {[
@@ -1243,7 +1636,11 @@ const HospitalDashboard = () => {
                   { label: "Blood Group", value: detailReq.bloodGroup },
                   { label: "Units", value: `${detailReq.units} units` },
                   { label: "Urgency", value: detailReq.urgency },
+<<<<<<< HEAD
                   { label: "Location", value: detailReq.location },
+=======
+                  { label: "Location", value: detailReq.location || "—" },
+>>>>>>> a2aeea4 (Almost Final Commit)
                   { label: "Created", value: timeAgo(detailReq.createdAt) },
                 ].map(({ label, value }) => (
                   <div key={label} className="p-3 rounded-lg bg-muted/30">
@@ -1265,6 +1662,7 @@ const HospitalDashboard = () => {
                 </div>
               )}
 
+<<<<<<< HEAD
               <div>
                 <p className="text-sm font-semibold mb-2 flex items-center gap-1.5">
                   <Users className="h-4 w-4 text-primary" />
@@ -1274,6 +1672,39 @@ const HospitalDashboard = () => {
                 {fullRequest?.matchedDonors?.length ? (
                   <div className="space-y-2">
                     {fullRequest.matchedDonors.map((d) => (
+=======
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div className="p-3 rounded-lg bg-blue-50 border border-blue-200">
+                  <p className="text-xs text-blue-700">Matched</p>
+                  <p className="text-xl font-bold text-blue-800">{matchedCount}</p>
+                </div>
+
+                <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200">
+                  <p className="text-xs text-emerald-700">Accepted</p>
+                  <p className="text-xl font-bold text-emerald-800">{acceptedCount}</p>
+                </div>
+
+                <div className="p-3 rounded-lg bg-red-50 border border-red-200">
+                  <p className="text-xs text-red-700">Declined</p>
+                  <p className="text-xl font-bold text-red-800">{declinedCount}</p>
+                </div>
+
+                <div className="p-3 rounded-lg bg-amber-50 border border-amber-200">
+                  <p className="text-xs text-amber-700">Pending</p>
+                  <p className="text-xl font-bold text-amber-800">{pendingResponseCount}</p>
+                </div>
+              </div>
+
+              <div>
+                <p className="text-sm font-semibold mb-2 flex items-center gap-1.5">
+                  <Users className="h-4 w-4 text-primary" />
+                  Matched Donors ({fullRequest.matchedDonors?.length || 0})
+                </p>
+
+                {fullRequest.matchedDonors?.length ? (
+                  <div className="space-y-2">
+                    {fullRequest.matchedDonors.map((d: any) => (
+>>>>>>> a2aeea4 (Almost Final Commit)
                       <div
                         key={d._id}
                         className="p-2 rounded border flex justify-between items-center"
@@ -1293,6 +1724,7 @@ const HospitalDashboard = () => {
               <div>
                 <p className="text-sm font-semibold mb-2">Donor Responses</p>
 
+<<<<<<< HEAD
                 {fullRequest?.responses?.length ? (
                   <div className="space-y-2">
                     {fullRequest.responses.map((r) => (
@@ -1318,6 +1750,76 @@ const HospitalDashboard = () => {
                         >
                           {r.status}
                         </Badge>
+=======
+                {fullRequest.responses?.length ? (
+                  <div className="space-y-2">
+                    {fullRequest.responses.map((r: any, index: number) => (
+                      <div
+                        key={r.donorId?._id || index}
+                        className="p-2 rounded border flex justify-between items-center gap-3"
+                      >
+                        <div>
+                          <p className="font-medium">{r.donorId?.name || "Unknown donor"}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {r.donorId?.city || "No city"}
+                          </p>
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          <Badge
+                            className={
+                              r.status === "accepted"
+                                ? "bg-emerald-100 text-emerald-700"
+                                : r.status === "declined"
+                                ? "bg-red-100 text-red-700"
+                                : "bg-gray-100 text-gray-600"
+                            }
+                          >
+                            {r.status}
+                          </Badge>
+
+                          {r.status === "accepted" && (
+                            <Button
+                              size="sm"
+                              className="h-8"
+                              onClick={async () => {
+                                try {
+                                  await hospitalService.confirmDonation(detailReq.id, r.donorId._id);
+
+                                  toast({
+                                    title: "Donation confirmed",
+                                    description: `${r.donorId?.name || "Donor"} marked as completed.`,
+                                  });
+
+                                  await loadRequests();
+                                  const updated = await hospitalService.getRequestById(detailReq.id);
+                                  setFullRequest(updated);
+                                  setDetailReq((prev) =>
+                                    prev
+                                      ? {
+                                          ...prev,
+                                          status:
+                                            updated.status === "in_progress"
+                                              ? "matched"
+                                              : updated.status,
+                                        }
+                                      : prev
+                                  );
+                                } catch (err) {
+                                  toast({
+                                    title: "Failed to confirm donation",
+                                    description:
+                                      err instanceof Error ? err.message : "Server error",
+                                    variant: "destructive",
+                                  });
+                                }
+                              }}
+                            >
+                              Confirm Donation
+                            </Button>
+                          )}
+                        </div>
+>>>>>>> a2aeea4 (Almost Final Commit)
                       </div>
                     ))}
                   </div>
@@ -1373,6 +1875,8 @@ const HospitalDashboard = () => {
                 </div>
               )}
             </div>
+          ) : (
+            <p className="text-sm text-muted-foreground">No request details found.</p>
           )}
         </DialogContent>
       </Dialog>

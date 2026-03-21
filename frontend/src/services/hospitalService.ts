@@ -157,6 +157,11 @@ export const hospitalService = {
   createRequest: (payload: CreateRequestPayload) =>
     api.post<CreateRequestResponse>("/api/hospital/request", payload),
 
+  confirmDonation: (requestId: string, donorId: string) =>
+    api.post<{ donation: any; requestStatus: string }>(
+      `/api/hospital/request/${requestId}/confirm-donation/${donorId}`
+    ),
+
   getRequests: (filters?: {
     status?: string;
     bloodGroup?: string;

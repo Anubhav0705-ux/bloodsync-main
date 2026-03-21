@@ -134,6 +134,8 @@ const createRequest = asyncHandler(async (req, res) => {
   });
 });
 
+
+
 // GET /api/hospital/requests
 const getRequests = asyncHandler(async (req, res) => {
   const { status, bloodGroup, urgency } = req.query;
@@ -163,10 +165,14 @@ const getRequestById = asyncHandler(async (req, res) => {
     _id: req.params.id,
     hospitalId: req.user._id,
   })
-    .populate("matchedDonors", "name email city phone")
-    .populate("respondedDonors", "name email city phone");
+    .populate("matchedDonors", "name email city phone bloodGroup")
+    .populate("respondedDonors", "name email city phone bloodGroup")
+    .populate("responses.donorId", "name email city phone bloodGroup");
 
-  if (!request) return errorResponse(res, 404, "Blood request not found");
+  if (!request) {
+    return errorResponse(res, 404, "Request not found");
+  }
+
   return successResponse(res, 200, "Request fetched successfully", request);
 });
 
@@ -339,9 +345,105 @@ const updateInventory = asyncHandler(async (req, res) => {
     units,
   });
 });
+
+// POST /api/hospital/request/:id/confirm-donation/:donorId
+const confirmDonation = asyncHandler(async (req, res) => {
+  const { id: requestId, donorId } = req.params;
+
+  const request = await BloodRequest.findOne({
+    _id: requestId,
+    hospitalId: req.user._id,
+  });
+
+  if (!request) {
+    return errorResponse(res, 404, "Blood request not found");
+  }
+
+  const acceptedResponse = request.responses.find(
+    (r) =>
+      r.status === "accepted" &&
+      r.donorId.toString() === donorId
+  );
+
+  if (!acceptedResponse) {
+    return errorResponse(res, 400, "This donor has not accepted the request");
+  }
+
+  const existingDonation = await Donation.findOne({
+    requestId,
+    donorId,
+    hospitalId: req.user._id,
+  });
+
+  if (existingDonation) {
+    return errorResponse(res, 400, "Donation already confirmed for this donor");
+  }
+
+  const donorProfile = await DonorProfile.findOne({ userId: donorId });
+  if (!donorProfile) {
+    return errorResponse(res, 404, "Donor profile not found");
+  }
+
+  const donation = await Donation.create({
+    donorId,
+    hospitalId: req.user._id,
+    requestId,
+    bloodGroup: request.bloodGroup,
+    units: 1,
+    donationDate: new Date(),
+    status: "completed",
+    notes: `Confirmed from request ${request._id}`,
+  });
+
+  donorProfile.lastDonationDate = new Date();
+  donorProfile.totalDonations = (donorProfile.totalDonations || 0) + 1;
+  donorProfile.availabilityStatus = "unavailable";
+  await donorProfile.save();
+
+  const completedDonationsForRequest = await Donation.countDocuments({
+    requestId,
+    hospitalId: req.user._id,
+    status: "completed",
+  });
+
+  if (completedDonationsForRequest >= request.unitsRequired) {
+    request.status = "fulfilled";
+  } else if (completedDonationsForRequest > 0) {
+    request.status = "in_progress";
+  }
+
+  await request.save();
+
+  await createNotification({
+    userId: donorId,
+    title: "✅ Donation Confirmed",
+    message: `Your donation for ${request.bloodGroup} blood has been confirmed by the hospital.`,
+    type: "info",
+    metadata: {
+      requestId: request._id,
+      donationId: donation._id,
+    },
+  });
+
+  return successResponse(res, 201, "Donation confirmed successfully", {
+    donation,
+    requestStatus: request.status,
+  });
+});
+
 module.exports = {
-  getProfile, updateProfile, getDashboard, createRequest,
-  getRequests, getRequestById, updateRequestStatus,
-  getPendingDonors, verifyDonor, getVerifiedDonors, getAnalytics,
-  getInventory, updateInventory
+  getProfile,
+  updateProfile,
+  getDashboard,
+  createRequest,
+  getRequests,
+  getRequestById,
+  updateRequestStatus,
+  confirmDonation,
+  getPendingDonors,
+  verifyDonor,
+  getVerifiedDonors,
+  getAnalytics,
+  getInventory,
+  updateInventory,
 };

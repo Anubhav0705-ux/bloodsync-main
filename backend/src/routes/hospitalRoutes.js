@@ -8,6 +8,7 @@ const {
   getRequests,
   getRequestById,
   updateRequestStatus,
+  confirmDonation,
   getPendingDonors,
   verifyDonor,
   getVerifiedDonors,
@@ -15,6 +16,7 @@ const {
   getInventory,
   updateInventory,
 } = require("../controllers/hospitalController");
+
 const { protect, authorize } = require("../middleware/authMiddleware");
 const {
   createBloodRequestValidation,
@@ -44,5 +46,7 @@ router.put("/donors/:donorId/verify", verifyDonorValidation, verifyDonor);
 
 router.get("/inventory", protect, getInventory);
 router.put("/inventory", protect, updateInventory);
+
+router.post("/request/:id/confirm-donation/:donorId", confirmDonation);
 
 module.exports = router;
