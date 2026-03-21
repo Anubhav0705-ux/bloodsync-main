@@ -15,6 +15,7 @@ const donorRoutes = require("./routes/donorRoutes");
 const hospitalRoutes = require("./routes/hospitalRoutes");
 const notificationRoutes = require("./routes/notificationRoutes");
 const adminRoutes = require("./routes/adminRoutes");
+
 const app = express();
 
 // ── CORS ──────────────────────────────────────────────────────────────────────
@@ -63,6 +64,10 @@ app.use(
 );
 
 // ── Health check ──────────────────────────────────────────────────────────────
+app.get("/", (req, res) => {
+  res.send("Blood Sync Pro backend is running");
+});
+
 app.get("/health", (req, res) => {
   res.json({
     success: true,
